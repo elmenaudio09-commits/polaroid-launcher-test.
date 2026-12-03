@@ -86,27 +86,33 @@ class MainActivity : Activity() {
             override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
         }
 
-        val artworkId = resources.getIdentifier("polaroid_home", "drawable", packageName)
-        if (artworkId != 0) {
-            frame.addView(ImageView(this).apply {
-                setImageBitmap(makeArtworkTransparent(artworkId))
-                scaleType = ImageView.ScaleType.FIT_XY
-                contentDescription = "TV IAN Y MATEO"
-            }, FrameLayout.LayoutParams(-1, -1))
+        // Oscurece el video de fondo para que acompañe la interfaz sin competir.
+        val videoShade = View(this).apply {
+            setBackgroundColor(Color.argb(142, 0, 0, 0))
         }
+        frame.addView(videoShade, FrameLayout.LayoutParams(-1, -1))
 
-        // Oculta la antigua fila de tarjetas y botones del arte anterior.
-        // El video sigue visible, pero muy atenuado para no competir con los accesos.
-        val lowerShade = View(this).apply {
-            setBackgroundColor(Color.argb(218, 0, 0, 0))
+        // Logotipo superior reconstruido sobre negro: elimina el arte anterior que duplicaba controles.
+        val logo = TextView(this).apply {
+            text = android.text.SpannableString("★ TV IAN Y MATEO").apply {
+                setSpan(android.text.style.ForegroundColorSpan(Color.rgb(255, 215, 35)), 0, 1, 0)
+                setSpan(android.text.style.ForegroundColorSpan(Color.WHITE), 2, 4, 0)
+                setSpan(android.text.style.ForegroundColorSpan(Color.rgb(30, 180, 255)), 5, 8, 0)
+                setSpan(android.text.style.ForegroundColorSpan(Color.rgb(255, 75, 75)), 9, 10, 0)
+                setSpan(android.text.style.ForegroundColorSpan(Color.rgb(70, 235, 95)), 10, 12, 0)
+                setSpan(android.text.style.ForegroundColorSpan(Color.rgb(255, 190, 35)), 12, length, 0)
+            }
+            textSize = 35f
+            typeface = Typeface.create("sans-serif-rounded", Typeface.BLACK)
+            gravity = Gravity.CENTER
+            setShadowLayer(5f, 0f, 3f, Color.BLACK)
+            isSingleLine = true
         }
-        frame.addView(lowerShade, FrameLayout.LayoutParams(1, 1).apply {
-            topMargin = 0
-        })
-        lowerShade.tag = floatArrayOf(0f, 0.245f, 1f, 0.755f)
+        frame.addView(logo, FrameLayout.LayoutParams(1, 1))
+        logo.tag = floatArrayOf(0.18f, 0.035f, 0.58f, 0.16f)
 
         // Tres accesos verticales. Al elegir una app se muestra SOLO su icono real.
-        val slotColors = intArrayOf(Color.rgb(255, 45, 65), Color.rgb(0, 174, 255), Color.rgb(65, 235, 65))
+        val slotColors = intArrayOf(Color.rgb(150, 75, 85), Color.rgb(65, 125, 165), Color.rgb(90, 145, 95))
         val slotPositions = arrayOf(
             floatArrayOf(0.045f, 0.235f, 0.145f, 0.175f),
             floatArrayOf(0.045f, 0.425f, 0.145f, 0.175f),
@@ -120,7 +126,7 @@ class MainActivity : Activity() {
                 isClickable = true
                 background = GradientDrawable().apply {
                     cornerRadius = dp(22).toFloat()
-                    setColor(Color.rgb(8, 12, 27))
+                    setColor(Color.argb(165, 8, 12, 27))
                     setStroke(dp(3), slotColors[i])
                 }
                 elevation = dp(5).toFloat()
@@ -134,8 +140,8 @@ class MainActivity : Activity() {
                     v.scaleY = if (focused) 1.045f else 1f
                     v.background = GradientDrawable().apply {
                         cornerRadius = dp(22).toFloat()
-                        setColor(if (focused) Color.rgb(24, 34, 58) else Color.rgb(8, 12, 27))
-                        setStroke(dp(if (focused) 5 else 3), if (focused) Color.WHITE else slotColors[i])
+                        setColor(if (focused) Color.argb(220, 35, 45, 62) else Color.argb(145, 8, 12, 27))
+                        setStroke(dp(if (focused) 4 else 2), if (focused) Color.WHITE else slotColors[i])
                     }
                 }
             }
@@ -145,7 +151,7 @@ class MainActivity : Activity() {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     contentDescription = selectedApp.label
                 }, FrameLayout.LayoutParams(-1, -1).apply {
-                    setMargins(dp(40), dp(30), dp(40), dp(30))
+                    setMargins(dp(48), dp(38), dp(48), dp(38))
                 })
             } else {
                 card.addView(TextView(this).apply {
@@ -178,8 +184,8 @@ class MainActivity : Activity() {
             isClickable = true
             background = GradientDrawable().apply {
                 cornerRadius = dp(28).toFloat()
-                setColor(Color.rgb(0, 93, 220))
-                setStroke(dp(3), Color.rgb(0, 204, 255))
+                setColor(Color.argb(175, 15, 75, 145))
+                setStroke(dp(2), Color.rgb(85, 155, 195))
             }
             setOnClickListener { openLiveTv() }
             setOnFocusChangeListener { v, focused ->
@@ -211,17 +217,12 @@ class MainActivity : Activity() {
                     v.scaleY = if (focused) 1.08f else 1f
                 }
             }
-        val appsButton = smallAction("▦", Color.rgb(100, 0, 210), Color.rgb(210, 90, 255)) { showDrawer() }
-        val settingsButton = smallAction("⚙", Color.rgb(45, 55, 75), Color.rgb(205, 225, 255)) { openSettings() }
+        val appsButton = smallAction("▦", Color.argb(185, 70, 45, 110), Color.rgb(145, 105, 175)) { showDrawer() }
+        val settingsButton = smallAction("⚙", Color.argb(185, 45, 55, 70), Color.rgb(145, 160, 180)) { openSettings() }
         frame.addView(appsButton, FrameLayout.LayoutParams(1, 1))
         appsButton.tag = floatArrayOf(0.785f, 0.815f, 0.085f, 0.125f)
         frame.addView(settingsButton, FrameLayout.LayoutParams(1, 1))
         settingsButton.tag = floatArrayOf(0.885f, 0.815f, 0.085f, 0.125f)
-
-        // Cubre la hora impresa en el arte anterior; el reloj nuevo queda flotando sin marco.
-        val clockCover = View(this).apply { setBackgroundColor(Color.BLACK) }
-        frame.addView(clockCover, FrameLayout.LayoutParams(1, 1))
-        clockCover.tag = floatArrayOf(0.79f, 0.02f, 0.205f, 0.17f)
 
         // Reloj transparente, grande y sin recuadro.
         val clock = LinearLayout(this).apply {
@@ -267,32 +268,6 @@ class MainActivity : Activity() {
         }
         setContentView(frame)
         root = LinearLayout(this)
-    }
-
-    // Convierte el fondo negro del arte en transparencia para que el video se vea detrás.
-    private fun makeArtworkTransparent(resourceId: Int): Bitmap {
-        val source = BitmapFactory.decodeResource(resources, resourceId)
-        val width = source.width
-        val height = source.height
-        val pixels = IntArray(width * height)
-        source.getPixels(pixels, 0, width, 0, 0, width, height)
-        for (i in pixels.indices) {
-            val color = pixels[i]
-            val red = Color.red(color)
-            val green = Color.green(color)
-            val blue = Color.blue(color)
-            val brightness = maxOf(red, green, blue)
-            val alpha = when {
-                brightness <= 12 -> 0
-                brightness >= 48 -> 255
-                else -> ((brightness - 12) * 255) / 36
-            }
-            pixels[i] = Color.argb(alpha, red, green, blue)
-        }
-        val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        result.setPixels(pixels, 0, width, 0, 0, width, height)
-        source.recycle()
-        return result
     }
 
     private fun installLauncherContent(content: View) {

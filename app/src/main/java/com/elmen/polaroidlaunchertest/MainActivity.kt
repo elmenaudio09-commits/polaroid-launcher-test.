@@ -5,6 +5,8 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -89,7 +91,7 @@ class MainActivity : Activity() {
         val artworkId = resources.getIdentifier("polaroid_home", "drawable", packageName)
         if (artworkId != 0) {
             frame.addView(ImageView(this).apply {
-                setImageResource(artworkId)
+                setImageBitmap(makeArtworkTransparent(artworkId))
                 scaleType = ImageView.ScaleType.FIT_XY
                 contentDescription = "Pantalla TV IAN Y MATEO"
             }, FrameLayout.LayoutParams(-1, -1))
@@ -99,6 +101,41 @@ class MainActivity : Activity() {
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
             }, FrameLayout.LayoutParams(-1, -1))
+        }
+
+        // Iconos y nombres reales de las aplicaciones seleccionadas.
+        for (slot in 0..2) {
+            val selectedPackage = prefs.getString("slot_$slot", null)
+            val selectedApp = apps.firstOrNull { it.packageName == selectedPackage }
+            if (selectedApp != null) {
+                val left = floatArrayOf(0.205f, 0.465f, 0.725f)[slot]
+                val iconView = ImageView(this).apply {
+                    setImageDrawable(selectedApp.icon)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    setPadding(dp(2), dp(2), dp(2), dp(2))
+                    contentDescription = selectedApp.label
+                }
+                frame.addView(iconView, FrameLayout.LayoutParams(1, 1))
+                iconView.tag = floatArrayOf(left, 0.365f, 0.105f, 0.155f)
+
+                val appName = TextView(this).apply {
+                    text = selectedApp.label
+                    textSize = 19f
+                    typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+                    setTextColor(Color.WHITE)
+                    gravity = Gravity.CENTER
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setShadowLayer(3f, 1f, 2f, Color.BLACK)
+                    background = GradientDrawable().apply {
+                        cornerRadius = dp(8).toFloat()
+                        setColor(Color.argb(225, 20, 20, 28))
+                        setStroke(dp(1), Color.argb(180, 255, 255, 255))
+                    }
+                }
+                frame.addView(appName, FrameLayout.LayoutParams(1, 1))
+                appName.tag = floatArrayOf(left - 0.025f, 0.565f, 0.155f, 0.065f)
+            }
         }
 
         // Reloj dinámico: cubre el reloj estático incluido en el diseño.
@@ -186,6 +223,32 @@ class MainActivity : Activity() {
         }
         setContentView(frame)
         root = LinearLayout(this)
+    }
+
+    // Convierte el fondo negro del arte en transparencia para que el video se vea detrás.
+    private fun makeArtworkTransparent(resourceId: Int): Bitmap {
+        val source = BitmapFactory.decodeResource(resources, resourceId)
+        val width = source.width
+        val height = source.height
+        val pixels = IntArray(width * height)
+        source.getPixels(pixels, 0, width, 0, 0, width, height)
+        for (i in pixels.indices) {
+            val color = pixels[i]
+            val red = Color.red(color)
+            val green = Color.green(color)
+            val blue = Color.blue(color)
+            val brightness = maxOf(red, green, blue)
+            val alpha = when {
+                brightness <= 12 -> 0
+                brightness >= 48 -> 255
+                else -> ((brightness - 12) * 255) / 36
+            }
+            pixels[i] = Color.argb(alpha, red, green, blue)
+        }
+        val result = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        result.setPixels(pixels, 0, width, 0, 0, width, height)
+        source.recycle()
+        return result
     }
 
     private fun installLauncherContent(content: View) {

@@ -92,24 +92,24 @@ class MainActivity : Activity() {
         }
         frame.addView(videoShade, FrameLayout.LayoutParams(-1, -1))
 
-        // Logotipo superior reconstruido sobre negro: elimina el arte anterior que duplicaba controles.
-        val logo = TextView(this).apply {
-            text = android.text.SpannableString("★ TV IAN Y MATEO").apply {
-                setSpan(android.text.style.ForegroundColorSpan(Color.rgb(255, 215, 35)), 0, 1, 0)
-                setSpan(android.text.style.ForegroundColorSpan(Color.WHITE), 2, 4, 0)
-                setSpan(android.text.style.ForegroundColorSpan(Color.rgb(30, 180, 255)), 5, 8, 0)
-                setSpan(android.text.style.ForegroundColorSpan(Color.rgb(255, 75, 75)), 9, 10, 0)
-                setSpan(android.text.style.ForegroundColorSpan(Color.rgb(70, 235, 95)), 10, 12, 0)
-                setSpan(android.text.style.ForegroundColorSpan(Color.rgb(255, 190, 35)), 12, length, 0)
+        // Conserva el logotipo original de la imagen aprobada, recortando solo su franja superior.
+        val artworkId = resources.getIdentifier("polaroid_home", "drawable", packageName)
+        if (artworkId != 0) {
+            val source = BitmapFactory.decodeResource(resources, artworkId)
+            val cropLeft = (source.width * 0.12f).toInt()
+            val cropTop = (source.height * 0.015f).toInt()
+            val cropWidth = (source.width * 0.68f).toInt()
+            val cropHeight = (source.height * 0.30f).toInt()
+            val logoBitmap = Bitmap.createBitmap(source, cropLeft, cropTop, cropWidth, cropHeight)
+            source.recycle()
+            val logoImage = ImageView(this).apply {
+                setImageBitmap(logoBitmap)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "Logotipo original TV IAN Y MATEO"
             }
-            textSize = 35f
-            typeface = Typeface.create("sans-serif-rounded", Typeface.BLACK)
-            gravity = Gravity.CENTER
-            setShadowLayer(5f, 0f, 3f, Color.BLACK)
-            isSingleLine = true
+            frame.addView(logoImage, FrameLayout.LayoutParams(1, 1))
+            logoImage.tag = floatArrayOf(0.17f, 0.015f, 0.61f, 0.205f)
         }
-        frame.addView(logo, FrameLayout.LayoutParams(1, 1))
-        logo.tag = floatArrayOf(0.18f, 0.035f, 0.58f, 0.16f)
 
         // Tres accesos verticales. Al elegir una app se muestra SOLO su icono real.
         val slotColors = intArrayOf(Color.rgb(150, 75, 85), Color.rgb(65, 125, 165), Color.rgb(90, 145, 95))

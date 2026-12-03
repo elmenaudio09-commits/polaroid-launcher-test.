@@ -98,7 +98,7 @@ class MainActivity : Activity() {
         clock.addView(TextClock(this).apply {
             format12Hour = "hh:mm"
             format24Hour = "HH:mm"
-            textSize = 27f
+            textSize = 42f
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -106,7 +106,7 @@ class MainActivity : Activity() {
         clock.addView(TextClock(this).apply {
             format12Hour = "EEE, dd MMM yyyy"
             format24Hour = "EEE, dd MMM yyyy"
-            textSize = 11f
+            textSize = 17f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         })
@@ -161,10 +161,10 @@ class MainActivity : Activity() {
                 child.layoutParams = lp
             }
             val clockLp = clock.layoutParams as FrameLayout.LayoutParams
-            clockLp.width = (w * 0.19f).toInt()
-            clockLp.height = (h * 0.18f).toInt()
-            clockLp.leftMargin = (w * 0.805f).toInt()
-            clockLp.topMargin = (h * 0.035f).toInt()
+            clockLp.width = (w * 0.22f).toInt()
+            clockLp.height = (h * 0.21f).toInt()
+            clockLp.leftMargin = (w * 0.775f).toInt()
+            clockLp.topMargin = (h * 0.025f).toInt()
             clock.layoutParams = clockLp
         }
         setContentView(frame)

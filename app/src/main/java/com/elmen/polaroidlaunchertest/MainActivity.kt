@@ -148,7 +148,7 @@ class MainActivity : Activity() {
 
     private fun startBackgroundVideo(holder: SurfaceHolder) {
         if (!surfaceReady || videoPlayer != null) return
-        val videoId = resources.getIdentifier("polaroid_background", "raw", packageName)
+        val videoId = resources.getIdentifier("polaroid_background_loop", "raw", packageName)
         if (videoId == 0) return
         try {
             videoPlayer = MediaPlayer().apply {

@@ -68,10 +68,9 @@ class MainActivity : Activity() {
     }
 
     private fun showHome() {
-        val frame = FrameLayout(this)
-        frame.setBackgroundColor(Color.BLACK)
+        val frame = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
 
-        // Video como capa inferior. TextureView permite componer encima el arte y los controles.
+        // Video en el fondo; TextureView permite colocar encima los controles.
         val movingBackground = TextureView(this)
         videoSurface = movingBackground
         frame.addView(movingBackground, FrameLayout.LayoutParams(-1, -1))
@@ -87,120 +86,166 @@ class MainActivity : Activity() {
             override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
         }
 
-        // Arte transparente encima del video: deja visible la animación en las zonas negras.
         val artworkId = resources.getIdentifier("polaroid_home", "drawable", packageName)
         if (artworkId != 0) {
             frame.addView(ImageView(this).apply {
                 setImageBitmap(makeArtworkTransparent(artworkId))
                 scaleType = ImageView.ScaleType.FIT_XY
-                contentDescription = "Pantalla TV IAN Y MATEO"
-            }, FrameLayout.LayoutParams(-1, -1))
-        } else {
-            frame.addView(TextView(this).apply {
-                text = "Falta el recurso polaroid_home.webp"
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER
+                contentDescription = "TV IAN Y MATEO"
             }, FrameLayout.LayoutParams(-1, -1))
         }
 
-        // Iconos y nombres reales de las aplicaciones seleccionadas.
-        for (slot in 0..2) {
-            val selectedPackage = prefs.getString("slot_$slot", null)
-            val selectedApp = apps.firstOrNull { it.packageName == selectedPackage }
-            if (selectedApp != null) {
-                val left = floatArrayOf(0.205f, 0.465f, 0.725f)[slot]
-                val iconView = ImageView(this).apply {
-                    setImageDrawable(selectedApp.icon)
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    setPadding(dp(2), dp(2), dp(2), dp(2))
-                    contentDescription = selectedApp.label
-                }
-                frame.addView(iconView, FrameLayout.LayoutParams(1, 1))
-                iconView.tag = floatArrayOf(left, 0.365f, 0.105f, 0.155f)
+        // Oculta la antigua fila de tarjetas y botones del arte anterior.
+        // El video sigue visible, pero muy atenuado para no competir con los accesos.
+        val lowerShade = View(this).apply {
+            setBackgroundColor(Color.argb(218, 0, 0, 0))
+        }
+        frame.addView(lowerShade, FrameLayout.LayoutParams(1, 1).apply {
+            topMargin = 0
+        })
+        lowerShade.tag = floatArrayOf(0f, 0.245f, 1f, 0.755f)
 
-                val appName = TextView(this).apply {
-                    text = selectedApp.label
-                    textSize = 19f
-                    typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-                    setTextColor(Color.WHITE)
-                    gravity = Gravity.CENTER
-                    maxLines = 1
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    setShadowLayer(3f, 1f, 2f, Color.BLACK)
-                    background = GradientDrawable().apply {
-                        cornerRadius = dp(8).toFloat()
-                        setColor(Color.argb(225, 20, 20, 28))
-                        setStroke(dp(1), Color.argb(180, 255, 255, 255))
+        // Tres accesos verticales. Al elegir una app se muestra SOLO su icono real.
+        val slotColors = intArrayOf(Color.rgb(255, 45, 65), Color.rgb(0, 174, 255), Color.rgb(65, 235, 65))
+        val slotPositions = arrayOf(
+            floatArrayOf(0.045f, 0.235f, 0.145f, 0.175f),
+            floatArrayOf(0.045f, 0.425f, 0.145f, 0.175f),
+            floatArrayOf(0.045f, 0.615f, 0.145f, 0.175f)
+        )
+        for (i in 0..2) {
+            val selectedPackage = prefs.getString("slot_$i", null)
+            val selectedApp = apps.firstOrNull { it.packageName == selectedPackage }
+            val card = FrameLayout(this).apply {
+                isFocusable = true
+                isClickable = true
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(22).toFloat()
+                    setColor(Color.rgb(8, 12, 27))
+                    setStroke(dp(3), slotColors[i])
+                }
+                elevation = dp(5).toFloat()
+                setOnClickListener {
+                    val pkg = prefs.getString("slot_$i", null)
+                    if (pkg == null) chooseApp(i) else launchPackage(pkg)
+                }
+                setOnLongClickListener { chooseApp(i); true }
+                setOnFocusChangeListener { v, focused ->
+                    v.scaleX = if (focused) 1.045f else 1f
+                    v.scaleY = if (focused) 1.045f else 1f
+                    v.background = GradientDrawable().apply {
+                        cornerRadius = dp(22).toFloat()
+                        setColor(if (focused) Color.rgb(24, 34, 58) else Color.rgb(8, 12, 27))
+                        setStroke(dp(if (focused) 5 else 3), if (focused) Color.WHITE else slotColors[i])
                     }
                 }
-                frame.addView(appName, FrameLayout.LayoutParams(1, 1))
-                appName.tag = floatArrayOf(left - 0.025f, 0.565f, 0.155f, 0.065f)
             }
+            if (selectedApp != null) {
+                card.addView(ImageView(this).apply {
+                    setImageDrawable(selectedApp.icon)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    contentDescription = selectedApp.label
+                }, FrameLayout.LayoutParams(-1, -1).apply {
+                    setMargins(dp(24), dp(17), dp(24), dp(17))
+                })
+            } else {
+                card.addView(TextView(this).apply {
+                    text = "+"
+                    textSize = 42f
+                    typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
+                    setTextColor(Color.WHITE)
+                    gravity = Gravity.CENTER
+                }, FrameLayout.LayoutParams(-1, -1))
+                card.addView(TextView(this).apply {
+                    text = "ELEGIR APP"
+                    textSize = 10f
+                    typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
+                    setTextColor(Color.WHITE)
+                    gravity = Gravity.CENTER
+                }, FrameLayout.LayoutParams(-1, dp(25), Gravity.BOTTOM))
+            }
+            frame.addView(card, FrameLayout.LayoutParams(1, 1))
+            card.tag = slotPositions[i]
         }
 
-        // Reloj dinámico: cubre el reloj estático incluido en el diseño.
+        // TV en la parte inferior izquierda.
+        val tvButton = TextView(this).apply {
+            text = "▣   TV"
+            textSize = 27f
+            typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            isFocusable = true
+            isClickable = true
+            background = GradientDrawable().apply {
+                cornerRadius = dp(28).toFloat()
+                setColor(Color.rgb(0, 93, 220))
+                setStroke(dp(3), Color.rgb(0, 204, 255))
+            }
+            setOnClickListener { openLiveTv() }
+            setOnFocusChangeListener { v, focused ->
+                v.scaleX = if (focused) 1.05f else 1f
+                v.scaleY = if (focused) 1.05f else 1f
+            }
+        }
+        frame.addView(tvButton, FrameLayout.LayoutParams(1, 1))
+        tvButton.tag = floatArrayOf(0.035f, 0.805f, 0.205f, 0.145f)
+
+        // Botones pequeños de Aplicaciones y Ajustes en la esquina inferior derecha.
+        fun smallAction(symbol: String, color: Int, stroke: Int, action: () -> Unit): TextView =
+            TextView(this).apply {
+                text = symbol
+                textSize = 34f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                isFocusable = true
+                isClickable = true
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(24).toFloat()
+                    setColor(color)
+                    setStroke(dp(3), stroke)
+                }
+                setOnClickListener { action() }
+                setOnFocusChangeListener { v, focused ->
+                    v.scaleX = if (focused) 1.08f else 1f
+                    v.scaleY = if (focused) 1.08f else 1f
+                }
+            }
+        val appsButton = smallAction("▦", Color.rgb(100, 0, 210), Color.rgb(210, 90, 255)) { showDrawer() }
+        val settingsButton = smallAction("⚙", Color.rgb(45, 55, 75), Color.rgb(205, 225, 255)) { openSettings() }
+        frame.addView(appsButton, FrameLayout.LayoutParams(1, 1))
+        appsButton.tag = floatArrayOf(0.785f, 0.815f, 0.085f, 0.125f)
+        frame.addView(settingsButton, FrameLayout.LayoutParams(1, 1))
+        settingsButton.tag = floatArrayOf(0.885f, 0.815f, 0.085f, 0.125f)
+
+        // Reloj transparente, grande y sin recuadro.
         val clock = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(2), dp(8), dp(2))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(24).toFloat()
-                setColor(Color.BLACK)
-                setStroke(dp(3), Color.rgb(0, 174, 255))
-            }
+            setBackgroundColor(Color.TRANSPARENT)
         }
         clock.addView(TextClock(this).apply {
             format12Hour = "hh:mm"
             format24Hour = "HH:mm"
-            textSize = 56f
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            textSize = 39f
+            typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
             setTextColor(Color.WHITE)
+            setShadowLayer(5f, 0f, 2f, Color.rgb(0, 150, 255))
             gravity = Gravity.CENTER
         })
         clock.addView(TextClock(this).apply {
             format12Hour = "EEE, dd MMM yyyy"
             format24Hour = "EEE, dd MMM yyyy"
-            textSize = 23f
+            textSize = 16f
+            typeface = Typeface.create("sans-serif-rounded", Typeface.BOLD)
             setTextColor(Color.WHITE)
+            setShadowLayer(3f, 0f, 1f, Color.BLACK)
             gravity = Gravity.CENTER
         })
-        frame.addView(clock, FrameLayout.LayoutParams(0, 0).apply {
-            leftMargin = 0
-        })
+        frame.addView(clock, FrameLayout.LayoutParams(1, 1))
+        clock.tag = floatArrayOf(0.795f, 0.025f, 0.195f, 0.16f)
 
-        fun addHotspot(left: Float, top: Float, width: Float, height: Float,
-                       click: () -> Unit, longClick: (() -> Unit)? = null) {
-            val target = View(this).apply {
-                isFocusable = true
-                isClickable = true
-                setBackgroundColor(Color.TRANSPARENT)
-                setOnClickListener { click() }
-                if (longClick != null) setOnLongClickListener { longClick(); true }
-                setOnFocusChangeListener { v, focused ->
-                    v.background = if (focused) GradientDrawable().apply {
-                        setColor(Color.argb(24, 255, 255, 255))
-                        setStroke(dp(3), Color.WHITE)
-                        cornerRadius = dp(28).toFloat()
-                    } else null
-                }
-            }
-            frame.addView(target, FrameLayout.LayoutParams(1, 1))
-            target.tag = floatArrayOf(left, top, width, height)
-        }
-
-        for (i in 0..2) {
-            addHotspot(0.12f + i * 0.255f, 0.29f, 0.235f, 0.39f,
-                click = {
-                    val pkg = prefs.getString("slot_$i", null)
-                    if (pkg == null) chooseApp(i) else launchPackage(pkg)
-                },
-                longClick = { chooseApp(i) })
-        }
-        addHotspot(0.075f, 0.68f, 0.215f, 0.22f, click = { showDrawer() })
-        addHotspot(0.295f, 0.68f, 0.215f, 0.22f, click = { openInputs() })
-        addHotspot(0.515f, 0.68f, 0.215f, 0.22f, click = { openLiveTv() })
-        addHotspot(0.735f, 0.68f, 0.215f, 0.22f, click = { openSettings() })
-
+        // Posicionamiento proporcional para conservar las dimensiones 16:9 en la TV.
         frame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
             val w = frame.width
             val h = frame.height
@@ -214,12 +259,6 @@ class MainActivity : Activity() {
                 lp.topMargin = (h * spec[1]).toInt()
                 child.layoutParams = lp
             }
-            val clockLp = clock.layoutParams as FrameLayout.LayoutParams
-            clockLp.width = (w * 0.245f).toInt()
-            clockLp.height = (h * 0.235f).toInt()
-            clockLp.leftMargin = (w * 0.755f).toInt()
-            clockLp.topMargin = (h * 0.025f).toInt()
-            clock.layoutParams = clockLp
         }
         setContentView(frame)
         root = LinearLayout(this)

@@ -9,8 +9,9 @@ import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
-import android.view.SurfaceHolder
-import android.view.SurfaceView
+import android.graphics.SurfaceTexture
+import android.view.TextureView
+import android.view.Surface
 import android.widget.FrameLayout
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -32,8 +33,8 @@ class MainActivity : Activity() {
     private val panel = Color.rgb(30, 34, 40)
     private val apps by lazy { loadApps() }
     private var videoPlayer: MediaPlayer? = null
-    private var videoSurface: SurfaceView? = null
-    private var surfaceReady = false
+    private var videoSurface: TextureView? = null
+    private var backgroundSurface: Surface? = null
 
     data class AppEntry(val label: String, val packageName: String, val icon: Drawable)
 
@@ -68,7 +69,23 @@ class MainActivity : Activity() {
         val frame = FrameLayout(this)
         frame.setBackgroundColor(Color.BLACK)
 
-        // Artwork exacto de la pantalla de inicio. Se carga desde res/drawable-nodpi.
+        // Video como capa inferior. TextureView permite componer encima el arte y los controles.
+        val movingBackground = TextureView(this)
+        videoSurface = movingBackground
+        frame.addView(movingBackground, FrameLayout.LayoutParams(-1, -1))
+        movingBackground.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+                startBackgroundVideo(surface)
+            }
+            override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {}
+            override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+                releaseBackgroundVideo()
+                return true
+            }
+            override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {}
+        }
+
+        // Arte transparente encima del video: deja visible la animación en las zonas negras.
         val artworkId = resources.getIdentifier("polaroid_home", "drawable", packageName)
         if (artworkId != 0) {
             frame.addView(ImageView(this).apply {
@@ -98,7 +115,7 @@ class MainActivity : Activity() {
         clock.addView(TextClock(this).apply {
             format12Hour = "hh:mm"
             format24Hour = "HH:mm"
-            textSize = 42f
+            textSize = 56f
             typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -106,7 +123,7 @@ class MainActivity : Activity() {
         clock.addView(TextClock(this).apply {
             format12Hour = "EEE, dd MMM yyyy"
             format24Hour = "EEE, dd MMM yyyy"
-            textSize = 17f
+            textSize = 23f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         })
@@ -161,9 +178,9 @@ class MainActivity : Activity() {
                 child.layoutParams = lp
             }
             val clockLp = clock.layoutParams as FrameLayout.LayoutParams
-            clockLp.width = (w * 0.22f).toInt()
-            clockLp.height = (h * 0.21f).toInt()
-            clockLp.leftMargin = (w * 0.775f).toInt()
+            clockLp.width = (w * 0.245f).toInt()
+            clockLp.height = (h * 0.235f).toInt()
+            clockLp.leftMargin = (w * 0.755f).toInt()
             clockLp.topMargin = (h * 0.025f).toInt()
             clock.layoutParams = clockLp
         }
@@ -185,17 +202,21 @@ class MainActivity : Activity() {
         setStroke(dp(3), stroke)
     }
 
-    private fun startBackgroundVideo(holder: SurfaceHolder) {
-        if (!surfaceReady || videoPlayer != null) return
+    private fun startBackgroundVideo(texture: SurfaceTexture) {
+        if (videoPlayer != null) return
         val videoId = resources.getIdentifier("polaroid_background_loop", "raw", packageName)
         if (videoId == 0) return
         try {
+            backgroundSurface = Surface(texture)
             videoPlayer = MediaPlayer().apply {
                 setDataSource(this@MainActivity, Uri.parse("android.resource://$packageName/$videoId"))
-                setDisplay(holder)
+                setSurface(backgroundSurface)
                 isLooping = true
                 setVolume(0f, 0f)
-                setOnPreparedListener { it.start() }
+                setOnPreparedListener { player ->
+                    player.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT)
+                    player.start()
+                }
                 setOnErrorListener { _, _, _ -> releaseBackgroundVideo(); true }
                 prepareAsync()
             }
@@ -206,11 +227,13 @@ class MainActivity : Activity() {
         try { videoPlayer?.stop() } catch (_: Exception) {}
         try { videoPlayer?.release() } catch (_: Exception) {}
         videoPlayer = null
+        try { backgroundSurface?.release() } catch (_: Exception) {}
+        backgroundSurface = null
     }
 
     override fun onResume() {
         super.onResume()
-        if (surfaceReady) videoSurface?.holder?.let { startBackgroundVideo(it) }
+        videoSurface?.let { if (it.isAvailable) it.surfaceTexture?.let { texture -> startBackgroundVideo(texture) } }
     }
 
     override fun onPause() {

@@ -7,6 +7,14 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.media.MediaPlayer
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import android.widget.FrameLayout
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
@@ -23,12 +31,15 @@ class MainActivity : Activity() {
     private val muted = Color.rgb(175, 181, 190)
     private val panel = Color.rgb(30, 34, 40)
     private val apps by lazy { loadApps() }
+    private var videoPlayer: MediaPlayer? = null
+    private var videoSurface: SurfaceView? = null
+    private var surfaceReady = false
 
     data class AppEntry(val label: String, val packageName: String, val icon: Drawable)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.decorView.setBackgroundColor(Color.rgb(12, 15, 19))
+        window.decorView.setBackgroundColor(Color.BLACK)
         showHome()
     }
 
@@ -50,28 +61,41 @@ class MainActivity : Activity() {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
         setPadding(dp(34), dp(22), dp(34), dp(22))
-        setBackgroundColor(Color.rgb(12, 15, 19))
+        setBackgroundColor(Color.TRANSPARENT)
     }
 
     private fun showHome() {
         root = baseLayout()
+        val headerRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         val header = TextView(this).apply {
-            text = "POLAROID  MINIMAL"
-            textSize = 25f
-            letterSpacing = 0.16f
-            setTextColor(white)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            gravity = Gravity.CENTER
+            text = "★  TV IAN Y MATEO"
+            textSize = 29f
+            letterSpacing = 0.03f
+            setTextColor(Color.WHITE)
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
+            gravity = Gravity.CENTER_VERTICAL
+            setShadowLayer(8f, 0f, 2f, Color.rgb(0, 120, 255))
         }
-        root.addView(header, LinearLayout.LayoutParams(-1, dp(58)))
-        val subtitle = TextView(this).apply {
-            text = "TU TELEVISIÓN. SIN COMPLICACIONES."
-            textSize = 10f
-            letterSpacing = 0.18f
-            setTextColor(muted)
+        headerRow.addView(header, LinearLayout.LayoutParams(0, dp(72), 1f))
+        val clockBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(16), dp(4), dp(16), dp(4)); background = roundedBackground(Color.rgb(8, 20, 38), Color.rgb(0, 145, 255)) }
+        clockBox.addView(TextClock(this).apply {
+            format12Hour = "hh:mm"
+            format24Hour = "HH:mm"
+            textSize = 30f
+            setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-        }
-        root.addView(subtitle, LinearLayout.LayoutParams(-1, dp(28)))
+            timeZone = java.util.TimeZone.getDefault().id
+        })
+        clockBox.addView(TextClock(this).apply {
+            format12Hour = "EEE, dd MMM yyyy"
+            format24Hour = "EEE, dd MMM yyyy"
+            textSize = 12f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER
+            timeZone = java.util.TimeZone.getDefault().id
+        })
+        headerRow.addView(clockBox, LinearLayout.LayoutParams(dp(210), dp(64)))
+        root.addView(headerRow, LinearLayout.LayoutParams(-1, dp(82)))
 
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -98,7 +122,66 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         root.addView(hint, LinearLayout.LayoutParams(-1, dp(38)))
-        setContentView(root)
+        installLauncherContent(root)
+    }
+
+    private fun roundedBackground(fill: Int, stroke: Int): GradientDrawable = GradientDrawable().apply {
+        cornerRadius = dp(22).toFloat()
+        setColor(fill)
+        setStroke(dp(3), stroke)
+    }
+
+    private fun installLauncherContent(content: View) {
+        val frame = FrameLayout(this)
+        val surface = SurfaceView(this).apply { setZOrderOnTop(false); setZOrderMediaOverlay(true) }
+        videoSurface = surface
+        surface.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) { surfaceReady = true; startBackgroundVideo(holder) }
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
+            override fun surfaceDestroyed(holder: SurfaceHolder) { surfaceReady = false; releaseBackgroundVideo() }
+        })
+        frame.addView(surface, FrameLayout.LayoutParams(-1, -1))
+        frame.addView(View(this).apply { setBackgroundColor(Color.argb(92, 0, 0, 0)) }, FrameLayout.LayoutParams(-1, -1))
+        frame.addView(content, FrameLayout.LayoutParams(-1, -1))
+        setContentView(frame)
+    }
+
+    private fun startBackgroundVideo(holder: SurfaceHolder) {
+        if (!surfaceReady || videoPlayer != null) return
+        val videoId = resources.getIdentifier("polaroid_background", "raw", packageName)
+        if (videoId == 0) return
+        try {
+            videoPlayer = MediaPlayer().apply {
+                setDataSource(this@MainActivity, Uri.parse("android.resource://$packageName/$videoId"))
+                setDisplay(holder)
+                isLooping = true
+                setVolume(0f, 0f)
+                setOnPreparedListener { it.start() }
+                setOnErrorListener { _, _, _ -> releaseBackgroundVideo(); true }
+                prepareAsync()
+            }
+        } catch (_: Exception) { releaseBackgroundVideo() }
+    }
+
+    private fun releaseBackgroundVideo() {
+        try { videoPlayer?.stop() } catch (_: Exception) {}
+        try { videoPlayer?.release() } catch (_: Exception) {}
+        videoPlayer = null
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (surfaceReady) videoSurface?.holder?.let { startBackgroundVideo(it) }
+    }
+
+    override fun onPause() {
+        releaseBackgroundVideo()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        releaseBackgroundVideo()
+        super.onDestroy()
     }
 
     private fun weightParams() = LinearLayout.LayoutParams(0, dp(100), 1f).apply {
@@ -109,7 +192,7 @@ class MainActivity : Activity() {
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(panel)
+            background = roundedBackground(Color.rgb(145, 15, 25), Color.rgb(255, 80, 80))
             isFocusable = true
             isClickable = true
         }
@@ -129,8 +212,10 @@ class MainActivity : Activity() {
         box.addView(glyph, LinearLayout.LayoutParams(-1, dp(52)))
         box.addView(name, LinearLayout.LayoutParams(-1, dp(25)))
         box.setOnClickListener { action() }
+        box.background = roundedBackground(Color.rgb(95, 8, 18), Color.rgb(255, 65, 65))
         box.setOnFocusChangeListener { v, focused ->
-            v.setBackgroundColor(if (focused) Color.rgb(65, 76, 91) else panel)
+            v.scaleX = if (focused) 1.04f else 1f
+            v.scaleY = if (focused) 1.04f else 1f
         }
         return box
     }
@@ -255,7 +340,7 @@ class MainActivity : Activity() {
         scroll.addView(content)
         page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         page.addView(tile("⌂", "VOLVER AL INICIO") { showHome() }, LinearLayout.LayoutParams(-1, dp(72)))
-        setContentView(page)
+        installLauncherContent(page)
         content.post {
             val first = content.getChildAt(0) as? LinearLayout
             val firstItem = first?.getChildAt(0)

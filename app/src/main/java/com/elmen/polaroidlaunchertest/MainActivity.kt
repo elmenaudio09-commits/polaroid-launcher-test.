@@ -106,11 +106,11 @@ class MainActivity : Activity() {
         }
 
         // Tres accesos verticales. Al elegir una app se muestra SOLO su icono real.
-        val slotColors = intArrayOf(Color.rgb(150, 75, 85), Color.rgb(65, 125, 165), Color.rgb(90, 145, 95))
+        val slotColors = intArrayOf(Color.rgb(125, 155, 185), Color.rgb(125, 155, 185), Color.rgb(125, 155, 185))
         val slotPositions = arrayOf(
-            floatArrayOf(0.045f, 0.235f, 0.145f, 0.175f),
-            floatArrayOf(0.045f, 0.425f, 0.145f, 0.175f),
-            floatArrayOf(0.045f, 0.615f, 0.145f, 0.175f)
+            floatArrayOf(0.04f, 0.235f, 0.17f, 0.18f),
+            floatArrayOf(0.04f, 0.425f, 0.17f, 0.18f),
+            floatArrayOf(0.04f, 0.615f, 0.17f, 0.18f)
         )
         for (i in 0..2) {
             val selectedPackage = prefs.getString("slot_$i", null)
@@ -146,7 +146,7 @@ class MainActivity : Activity() {
                     contentDescription = selectedApp.label
                 }, FrameLayout.LayoutParams(-1, -1).apply {
                     // Aprovecha mejor la tarjeta para que el icono se distinga desde el sofá.
-                    setMargins(dp(18), dp(14), dp(18), dp(14))
+                    setMargins(dp(7), dp(7), dp(7), dp(7))
                 })
             } else {
                 card.addView(TextView(this).apply {
@@ -191,33 +191,52 @@ class MainActivity : Activity() {
         frame.addView(tvButton, FrameLayout.LayoutParams(1, 1))
         tvButton.tag = floatArrayOf(0.035f, 0.805f, 0.205f, 0.145f)
 
-        // Botones pequeños de Aplicaciones y Ajustes en la esquina inferior derecha.
-        fun smallAction(symbol: String, color: Int, stroke: Int, action: () -> Unit): TextView =
-            TextView(this).apply {
-                text = symbol
-                textSize = 34f
-                typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                setTextColor(Color.WHITE)
+        // Accesos inferiores con icono y etiqueta para identificarlos a distancia.
+        fun smallAction(symbol: String, label: String, color: Int, stroke: Int, action: () -> Unit): LinearLayout {
+            val button = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 isFocusable = true
                 isClickable = true
                 background = GradientDrawable().apply {
-                    cornerRadius = dp(24).toFloat()
+                    cornerRadius = dp(22).toFloat()
                     setColor(color)
-                    setStroke(dp(3), stroke)
+                    setStroke(dp(2), stroke)
                 }
                 setOnClickListener { action() }
                 setOnFocusChangeListener { v, focused ->
                     v.scaleX = if (focused) 1.08f else 1f
                     v.scaleY = if (focused) 1.08f else 1f
+                    v.background = GradientDrawable().apply {
+                        cornerRadius = dp(22).toFloat()
+                        setColor(if (focused) Color.argb(225, 55, 65, 82) else color)
+                        setStroke(dp(if (focused) 4 else 2), if (focused) Color.WHITE else stroke)
+                    }
                 }
             }
-        val appsButton = smallAction("▦", Color.argb(185, 70, 45, 110), Color.rgb(145, 105, 175)) { showDrawer() }
-        val settingsButton = smallAction("⚙", Color.argb(185, 45, 55, 70), Color.rgb(145, 160, 180)) { openSettings() }
+            button.addView(TextView(this).apply {
+                text = symbol
+                textSize = 29f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(-1, 0, 1.0f))
+            button.addView(TextView(this).apply {
+                text = label
+                textSize = 10f
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                maxLines = 1
+            }, LinearLayout.LayoutParams(-1, dp(22)))
+            return button
+        }
+        val appsButton = smallAction("▦", "APLICACIONES", Color.argb(185, 70, 45, 110), Color.rgb(145, 105, 175)) { showDrawer() }
+        val settingsButton = smallAction("⚙", "AJUSTES", Color.argb(185, 45, 55, 70), Color.rgb(145, 160, 180)) { openSettings() }
         frame.addView(appsButton, FrameLayout.LayoutParams(1, 1))
-        appsButton.tag = floatArrayOf(0.785f, 0.815f, 0.085f, 0.125f)
+        appsButton.tag = floatArrayOf(0.765f, 0.805f, 0.105f, 0.135f)
         frame.addView(settingsButton, FrameLayout.LayoutParams(1, 1))
-        settingsButton.tag = floatArrayOf(0.885f, 0.815f, 0.085f, 0.125f)
+        settingsButton.tag = floatArrayOf(0.88f, 0.805f, 0.105f, 0.135f)
 
         // Reloj transparente, grande y sin recuadro.
         val clock = LinearLayout(this).apply {

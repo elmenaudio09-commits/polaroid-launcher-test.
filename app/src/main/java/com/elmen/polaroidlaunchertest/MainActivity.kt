@@ -193,31 +193,73 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
         }
         page.addView(title, LinearLayout.LayoutParams(-1, dp(55)))
-        val scroll = ScrollView(this)
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        apps.forEach { app ->
-            val item = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                isFocusable = true
-                isClickable = true
-                setPadding(dp(14), dp(5), dp(14), dp(5))
-                setBackgroundColor(panel)
-                setOnClickListener { launchPackage(app.packageName) }
-            }
-            item.addView(ImageView(this).apply { setImageDrawable(app.icon) }, LinearLayout.LayoutParams(dp(42), dp(42)))
-            item.addView(TextView(this).apply {
-                text = app.label
-                textSize = 17f
-                setTextColor(white)
-                setPadding(dp(16), 0, 0, 0)
-            }, LinearLayout.LayoutParams(-1, -1))
-            list.addView(item, LinearLayout.LayoutParams(-1, dp(54)).apply { setMargins(0, dp(3), 0, dp(3)) })
+
+        val scroll = ScrollView(this).apply {
+            isFocusable = false
+            isFillViewport = true
         }
-        scroll.addView(list)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(8), 0, dp(8))
+        }
+
+        val columns = 5
+        apps.chunked(columns).forEachIndexed { rowIndex, rowApps ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            rowApps.forEach { app ->
+                val item = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    isFocusable = true
+                    isFocusableInTouchMode = true
+                    isClickable = true
+                    descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                    setPadding(dp(6), dp(8), dp(6), dp(8))
+                    setBackgroundColor(panel)
+                    setOnClickListener { launchPackage(app.packageName) }
+                    setOnFocusChangeListener { v, focused ->
+                        v.setBackgroundColor(if (focused) Color.rgb(65, 76, 91) else panel)
+                    }
+                }
+                item.addView(ImageView(this).apply {
+                    setImageDrawable(app.icon)
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                }, LinearLayout.LayoutParams(dp(48), dp(48)))
+                item.addView(TextView(this).apply {
+                    text = app.label
+                    textSize = 12f
+                    setTextColor(white)
+                    gravity = Gravity.CENTER
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                }, LinearLayout.LayoutParams(-1, dp(38)))
+                row.addView(item, LinearLayout.LayoutParams(0, dp(104), 1f).apply {
+                    setMargins(dp(5), dp(5), dp(5), dp(5))
+                })
+                if (rowIndex == 0 && rowApps.firstOrNull() == app) {
+                    item.tag = "first_app"
+                }
+            }
+            repeat(columns - rowApps.size) {
+                row.addView(View(this), LinearLayout.LayoutParams(0, dp(104), 1f).apply {
+                    setMargins(dp(5), dp(5), dp(5), dp(5))
+                })
+            }
+            content.addView(row, LinearLayout.LayoutParams(-1, dp(114)))
+        }
+
+        scroll.addView(content)
         page.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         page.addView(tile("⌂", "VOLVER AL INICIO") { showHome() }, LinearLayout.LayoutParams(-1, dp(72)))
         setContentView(page)
+        content.post {
+            val first = content.getChildAt(0) as? LinearLayout
+            val firstItem = first?.getChildAt(0)
+            firstItem?.requestFocus()
+        }
     }
 
     private fun launchPackage(pkg: String) {

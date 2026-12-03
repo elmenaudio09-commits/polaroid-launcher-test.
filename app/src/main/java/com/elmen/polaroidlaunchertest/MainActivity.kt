@@ -179,6 +179,12 @@ class MainActivity : Activity() {
         setContentView(frame)
     }
 
+    private fun roundedBackground(fill: Int, stroke: Int): GradientDrawable = GradientDrawable().apply {
+        cornerRadius = dp(22).toFloat()
+        setColor(fill)
+        setStroke(dp(3), stroke)
+    }
+
     private fun startBackgroundVideo(holder: SurfaceHolder) {
         if (!surfaceReady || videoPlayer != null) return
         val videoId = resources.getIdentifier("polaroid_background_loop", "raw", packageName)

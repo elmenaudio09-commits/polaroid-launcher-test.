@@ -65,83 +65,116 @@ class MainActivity : Activity() {
     }
 
     private fun showHome() {
-        root = baseLayout()
-        val headerRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val header = TextView(this).apply {
-            text = "★  TV IAN Y MATEO"
-            textSize = 29f
-            letterSpacing = 0.03f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
-            gravity = Gravity.CENTER_VERTICAL
-            setShadowLayer(8f, 0f, 2f, Color.rgb(0, 120, 255))
+        val frame = FrameLayout(this)
+        frame.setBackgroundColor(Color.BLACK)
+
+        // Artwork exacto de la pantalla de inicio. Se carga desde res/drawable-nodpi.
+        val artworkId = resources.getIdentifier("polaroid_home", "drawable", packageName)
+        if (artworkId != 0) {
+            frame.addView(ImageView(this).apply {
+                setImageResource(artworkId)
+                scaleType = ImageView.ScaleType.FIT_XY
+                contentDescription = "Pantalla TV IAN Y MATEO"
+            }, FrameLayout.LayoutParams(-1, -1))
+        } else {
+            frame.addView(TextView(this).apply {
+                text = "Falta el recurso polaroid_home.webp"
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+            }, FrameLayout.LayoutParams(-1, -1))
         }
-        headerRow.addView(header, LinearLayout.LayoutParams(0, dp(72), 1f))
-        val clockBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; setPadding(dp(16), dp(4), dp(16), dp(4)); background = roundedBackground(Color.rgb(8, 20, 38), Color.rgb(0, 145, 255)) }
-        clockBox.addView(TextClock(this).apply {
+
+        // Reloj dinámico: cubre el reloj estático incluido en el diseño.
+        val clock = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(2), dp(8), dp(2))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(24).toFloat()
+                setColor(Color.BLACK)
+                setStroke(dp(3), Color.rgb(0, 174, 255))
+            }
+        }
+        clock.addView(TextClock(this).apply {
             format12Hour = "hh:mm"
             format24Hour = "HH:mm"
-            textSize = 30f
+            textSize = 27f
+            typeface = Typeface.create("sans-serif-black", Typeface.BOLD)
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            timeZone = java.util.TimeZone.getDefault().id
         })
-        clockBox.addView(TextClock(this).apply {
+        clock.addView(TextClock(this).apply {
             format12Hour = "EEE, dd MMM yyyy"
             format24Hour = "EEE, dd MMM yyyy"
-            textSize = 12f
-            setTextColor(Color.LTGRAY)
+            textSize = 11f
+            setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            timeZone = java.util.TimeZone.getDefault().id
         })
-        headerRow.addView(clockBox, LinearLayout.LayoutParams(dp(210), dp(64)))
-        root.addView(headerRow, LinearLayout.LayoutParams(-1, dp(82)))
-
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        for (i in 0..2) row.addView(appSlot(i), LinearLayout.LayoutParams(0, dp(150), 1f).apply {
-            setMargins(dp(7), dp(8), dp(7), dp(8))
+        frame.addView(clock, FrameLayout.LayoutParams(0, 0).apply {
+            leftMargin = 0
         })
-        root.addView(row, LinearLayout.LayoutParams(-1, dp(172)))
 
-        val fixed = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+        fun addHotspot(left: Float, top: Float, width: Float, height: Float,
+                       click: () -> Unit, longClick: (() -> Unit)? = null) {
+            val target = View(this).apply {
+                isFocusable = true
+                isClickable = true
+                setBackgroundColor(Color.TRANSPARENT)
+                setOnClickListener { click() }
+                if (longClick != null) setOnLongClickListener { longClick(); true }
+                setOnFocusChangeListener { v, focused ->
+                    v.background = if (focused) GradientDrawable().apply {
+                        setColor(Color.argb(24, 255, 255, 255))
+                        setStroke(dp(3), Color.WHITE)
+                        cornerRadius = dp(28).toFloat()
+                    } else null
+                }
+            }
+            frame.addView(target, FrameLayout.LayoutParams(1, 1))
+            target.tag = floatArrayOf(left, top, width, height)
         }
-        fixed.addView(tile("▦", "APLICACIONES") { showDrawer() }, weightParams())
-        fixed.addView(tile("⇄", "ENTRADA") { openInputs() }, weightParams())
-        fixed.addView(tile("▣", "TV") { openLiveTv() }, weightParams())
-        fixed.addView(tile("⚙", "AJUSTES") { openSettings() }, weightParams())
-        root.addView(fixed, LinearLayout.LayoutParams(-1, dp(112)))
-        val hint = TextView(this).apply {
-            text = "MANTÉN PRESIONADO UNO DE LOS TRES ESPACIOS SUPERIORES PARA ELEGIR UNA APP"
-            textSize = 10f
-            setTextColor(muted)
-            gravity = Gravity.CENTER
-        }
-        root.addView(hint, LinearLayout.LayoutParams(-1, dp(38)))
-        installLauncherContent(root)
-    }
 
-    private fun roundedBackground(fill: Int, stroke: Int): GradientDrawable = GradientDrawable().apply {
-        cornerRadius = dp(22).toFloat()
-        setColor(fill)
-        setStroke(dp(3), stroke)
+        for (i in 0..2) {
+            addHotspot(0.12f + i * 0.255f, 0.29f, 0.235f, 0.39f,
+                click = {
+                    val pkg = prefs.getString("slot_$i", null)
+                    if (pkg == null) chooseApp(i) else launchPackage(pkg)
+                },
+                longClick = { chooseApp(i) })
+        }
+        addHotspot(0.075f, 0.68f, 0.215f, 0.22f, click = { showDrawer() })
+        addHotspot(0.295f, 0.68f, 0.215f, 0.22f, click = { openInputs() })
+        addHotspot(0.515f, 0.68f, 0.215f, 0.22f, click = { openLiveTv() })
+        addHotspot(0.735f, 0.68f, 0.215f, 0.22f, click = { openSettings() })
+
+        frame.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val w = frame.width
+            val h = frame.height
+            for (index in 0 until frame.childCount) {
+                val child = frame.getChildAt(index)
+                val spec = child.tag as? FloatArray ?: continue
+                val lp = child.layoutParams as FrameLayout.LayoutParams
+                lp.width = (w * spec[2]).toInt()
+                lp.height = (h * spec[3]).toInt()
+                lp.leftMargin = (w * spec[0]).toInt()
+                lp.topMargin = (h * spec[1]).toInt()
+                child.layoutParams = lp
+            }
+            val clockLp = clock.layoutParams as FrameLayout.LayoutParams
+            clockLp.width = (w * 0.19f).toInt()
+            clockLp.height = (h * 0.18f).toInt()
+            clockLp.leftMargin = (w * 0.805f).toInt()
+            clockLp.topMargin = (h * 0.035f).toInt()
+            clock.layoutParams = clockLp
+        }
+        setContentView(frame)
+        root = LinearLayout(this)
     }
 
     private fun installLauncherContent(content: View) {
+        // Las pantallas secundarias conservan el fondo negro y las funciones existentes.
         val frame = FrameLayout(this)
-        val surface = SurfaceView(this).apply { setZOrderOnTop(false); setZOrderMediaOverlay(true) }
-        videoSurface = surface
-        surface.holder.addCallback(object : SurfaceHolder.Callback {
-            override fun surfaceCreated(holder: SurfaceHolder) { surfaceReady = true; startBackgroundVideo(holder) }
-            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {}
-            override fun surfaceDestroyed(holder: SurfaceHolder) { surfaceReady = false; releaseBackgroundVideo() }
-        })
-        frame.addView(surface, FrameLayout.LayoutParams(-1, -1))
-        frame.addView(View(this).apply { setBackgroundColor(Color.argb(92, 0, 0, 0)) }, FrameLayout.LayoutParams(-1, -1))
+        frame.setBackgroundColor(Color.BLACK)
         frame.addView(content, FrameLayout.LayoutParams(-1, -1))
         setContentView(frame)
     }

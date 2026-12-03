@@ -289,13 +289,18 @@ class MainActivity : Activity() {
     }
 
     private fun openLiveTv() {
-        val candidates = apps.filter {
-            val s = (it.label + " " + it.packageName).lowercase()
-            listOf("live tv", "livetv", "dtv", "atv", "television", "tv player", "tv").any { key -> s.contains(key) }
+        // Actividad del reproductor de TV que comprobamos en el firmware Polaroid.
+        // No cambia el launcher predeterminado ni modifica Zeasn.
+        try {
+            val intent = Intent().setClassName("com.android.tv", "com.android.tv.MainActivity")
+            startActivity(intent)
+        } catch (e: Exception) {
+            Toast.makeText(
+                this,
+                "No se pudo abrir TV en vivo: ${e.javaClass.simpleName}",
+                Toast.LENGTH_LONG
+            ).show()
         }
-        val preferred = candidates.firstOrNull { it.packageName != packageName }
-        if (preferred != null) launchPackage(preferred.packageName)
-        else Toast.makeText(this, "No encontré una aplicación de TV en vivo accesible. El fabricante puede tenerla integrada en Zeasn.", Toast.LENGTH_LONG).show()
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {

@@ -145,7 +145,7 @@ class MainActivity : Activity() {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     contentDescription = selectedApp.label
                 }, FrameLayout.LayoutParams(-1, -1).apply {
-                    setMargins(dp(24), dp(17), dp(24), dp(17))
+                    setMargins(dp(40), dp(30), dp(40), dp(30))
                 })
             } else {
                 card.addView(TextView(this).apply {
@@ -217,6 +217,11 @@ class MainActivity : Activity() {
         appsButton.tag = floatArrayOf(0.785f, 0.815f, 0.085f, 0.125f)
         frame.addView(settingsButton, FrameLayout.LayoutParams(1, 1))
         settingsButton.tag = floatArrayOf(0.885f, 0.815f, 0.085f, 0.125f)
+
+        // Cubre la hora impresa en el arte anterior; el reloj nuevo queda flotando sin marco.
+        val clockCover = View(this).apply { setBackgroundColor(Color.BLACK) }
+        frame.addView(clockCover, FrameLayout.LayoutParams(1, 1))
+        clockCover.tag = floatArrayOf(0.79f, 0.02f, 0.205f, 0.17f)
 
         // Reloj transparente, grande y sin recuadro.
         val clock = LinearLayout(this).apply {

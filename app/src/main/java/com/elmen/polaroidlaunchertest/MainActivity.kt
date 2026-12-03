@@ -92,23 +92,17 @@ class MainActivity : Activity() {
         }
         frame.addView(videoShade, FrameLayout.LayoutParams(-1, -1))
 
-        // Conserva el logotipo original de la imagen aprobada, recortando solo su franja superior.
+        // Muestra el logotipo completo, sin recortes: el recorte anterior ocultaba el texto.
         val artworkId = resources.getIdentifier("polaroid_home", "drawable", packageName)
         if (artworkId != 0) {
-            val source = BitmapFactory.decodeResource(resources, artworkId)
-            val cropLeft = (source.width * 0.12f).toInt()
-            val cropTop = (source.height * 0.015f).toInt()
-            val cropWidth = (source.width * 0.68f).toInt()
-            val cropHeight = (source.height * 0.30f).toInt()
-            val logoBitmap = Bitmap.createBitmap(source, cropLeft, cropTop, cropWidth, cropHeight)
-            source.recycle()
             val logoImage = ImageView(this).apply {
-                setImageBitmap(logoBitmap)
+                setImageResource(artworkId)
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = "Logotipo original TV IAN Y MATEO"
+                contentDescription = "Logotipo TV IAN Y MATEO"
             }
             frame.addView(logoImage, FrameLayout.LayoutParams(1, 1))
-            logoImage.tag = floatArrayOf(0.17f, 0.015f, 0.61f, 0.205f)
+            // Centrado en la franja superior y con proporción suficiente para mostrar el título completo.
+            logoImage.tag = floatArrayOf(0.33f, 0.015f, 0.34f, 0.18f)
         }
 
         // Tres accesos verticales. Al elegir una app se muestra SOLO su icono real.
@@ -151,7 +145,8 @@ class MainActivity : Activity() {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     contentDescription = selectedApp.label
                 }, FrameLayout.LayoutParams(-1, -1).apply {
-                    setMargins(dp(48), dp(38), dp(48), dp(38))
+                    // Aprovecha mejor la tarjeta para que el icono se distinga desde el sofá.
+                    setMargins(dp(18), dp(14), dp(18), dp(14))
                 })
             } else {
                 card.addView(TextView(this).apply {
